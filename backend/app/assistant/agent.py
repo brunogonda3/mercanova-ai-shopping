@@ -208,6 +208,9 @@ def run_agent(conn, session_id: str, cart_id: str, message: str, llm=None) -> di
     checkout = None
     if tk.checkout:
         checkout = tk.checkout
-    return {"reply": reply, "products": tk.shown_products[:8],
+    # Tarjetas: solo los productos que el asistente nombró en la respuesta
+    # (si no nombró ninguno, los que encontró)
+    named = [p for p in tk.shown_products if p["name"].lower() in reply.lower()]
+    return {"reply": reply, "products": (named or tk.shown_products)[:8],
             "cart_changed": tk.cart_changed, "checkout": checkout,
             "tools_used": tools_used}

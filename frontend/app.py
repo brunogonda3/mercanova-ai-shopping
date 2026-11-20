@@ -12,6 +12,23 @@ API = os.getenv("API_URL", "http://localhost:8000")
 
 st.set_page_config(page_title="MercaNova", page_icon="🛒", layout="wide")
 
+# Botones de grabar / parar más grandes y visibles
+st.markdown("""
+<style>
+[data-testid="stAudioInput"] > div { min-height: 5rem; }
+[data-testid="stAudioInput"] button {
+    width: 3.5rem !important; height: 3.5rem !important;
+    border-radius: 50% !important; background: #ff4b4b !important;
+    color: white !important; margin-right: .5rem;
+}
+[data-testid="stAudioInput"] button svg {
+    width: 2rem !important; height: 2rem !important;
+    fill: white !important; color: white !important;
+}
+[data-testid="stAudioInput"] label p { font-size: 1.05rem; font-weight: 600; }
+</style>
+""", unsafe_allow_html=True)
+
 
 # --- Helpers de API -----------------------------------------------------------
 
@@ -282,19 +299,20 @@ def page_assistant() -> None:
     if "prepared" in st.session_state:
         render_confirmation("chat")
 
-    audio = st.audio_input("🎤 Hablale al asistente")
+    # Micrófono: cambiar la key después de usarlo lo deja vacío para la próxima grabación
+    st.session_state.setdefault("audio_key", 0)
+    audio = st.audio_input("🎤 Tocá el micrófono para hablar y de nuevo para terminar",
+                           key=f"audio-{st.session_state.audio_key}")
     if audio is not None:
-        audio_id = hash(audio.getvalue())
-        if st.session_state.get("last_audio") != audio_id:
-            st.session_state.last_audio = audio_id
-            with st.spinner("Transcribiendo..."):
-                data, err = api("POST", "/voice/transcribe",
-                                files={"audio": ("audio.wav", audio.getvalue(), "audio/wav")})
-            if err:
-                st.error(err)
-            else:
-                send_to_assistant(data["text"])
-                st.rerun()
+        with st.spinner("Transcribiendo..."):
+            data, err = api("POST", "/voice/transcribe",
+                            files={"audio": ("audio.wav", audio.getvalue(), "audio/wav")})
+        st.session_state.audio_key += 1
+        if err:
+            st.session_state.chat.append({"role": "assistant", "content": f"⚠️ {err}"})
+        else:
+            send_to_assistant(data["text"])
+        st.rerun()
 
     text = st.chat_input("Escribí tu consulta...")
     if text:
