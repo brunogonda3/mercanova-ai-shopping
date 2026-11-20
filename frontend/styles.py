@@ -35,6 +35,19 @@ _PALETTES = [
 ]
 
 
+# Logo: bolsa de compras con un destello (la "nova") en el centro
+LOGO = """<svg class="mn-logo" viewBox="0 0 48 48" aria-label="MercaNova">
+<defs><linearGradient id="mnG" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#818CF8"/><stop offset="1" stop-color="#4338CA"/></linearGradient></defs>
+<rect width="48" height="48" rx="13" fill="url(#mnG)"/>
+<path d="M14 18h20l-1.6 17.2a3 3 0 0 1-3 2.8H18.6a3 3 0 0 1-3-2.8z" fill="none" stroke="#fff"
+ stroke-width="2.4" stroke-linejoin="round"/>
+<path d="M19 18v-2.5a5 5 0 0 1 10 0V18" fill="none" stroke="#fff" stroke-width="2.4"
+ stroke-linecap="round"/>
+<path d="M24 22.5l1.5 3.6 3.6 1.5-3.6 1.5-1.5 3.6-1.5-3.6-3.6-1.5 3.6-1.5z" fill="#FDE68A"/>
+</svg>"""
+
+
 def category_art(category: str) -> str:
     names = sorted(_ICONS)
     idx = names.index(category) if category in names else 0
@@ -87,13 +100,15 @@ header[data-testid="stHeader"], #MainMenu, footer,
   margin-bottom: 10px;
 }
 .mn-brand { display: flex; align-items: center; gap: 12px; }
-.mn-logo {
-  width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center;
-  background: linear-gradient(135deg, #6366F1, #4338CA); color: #fff;
-  font-weight: 800; font-size: 20px; box-shadow: 0 6px 14px rgba(79,70,229,.35);
+.mn-brand { gap: 14px !important; }
+.mn-logo { width: 48px; height: 48px; flex: none; filter: drop-shadow(0 6px 12px rgba(79,70,229,.35)); }
+.mn-name { font-weight: 800; font-size: 26px; letter-spacing: -.035em; line-height: 1; color: var(--mn-text); }
+.mn-name span {
+  background: linear-gradient(90deg, #6366F1, #4338CA); -webkit-background-clip: text;
+  background-clip: text; color: transparent;
 }
-.mn-name { font-weight: 800; font-size: 20px; letter-spacing: -.02em; line-height: 1.1; }
-.mn-tag { color: var(--mn-muted); font-size: 13px; }
+.mn-tag { color: var(--mn-muted); font-size: 11.5px; font-weight: 600; letter-spacing: .08em;
+          text-transform: uppercase; margin-top: 5px; }
 .mn-cart-pill {
   display: flex; align-items: center; gap: 10px; background: var(--mn-primary-soft);
   color: var(--mn-primary-dark); border-radius: 999px; padding: 8px 16px 8px 8px;
@@ -256,7 +271,9 @@ header[data-testid="stHeader"], #MainMenu, footer,
 }
 [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]),
 [data-testid="stChatMessage"]:has([aria-label="Chat message from user"]) {
-  background: var(--mn-primary-soft); border-color: #C7D2FE; margin-left: 12%;
+  background: var(--mn-primary-soft); border-color: #C7D2FE;
+  width: 85% !important; max-width: 85% !important; margin-left: auto !important;
+  box-sizing: border-box;
 }
 [data-testid="stChatMessage"] table { font-size: 14px; }
 

@@ -10,7 +10,7 @@ import os
 import requests
 import streamlit as st
 
-from styles import CSS, category_art
+from styles import CSS, LOGO, category_art
 
 API = os.getenv("API_URL", "http://localhost:8000")
 
@@ -482,9 +482,9 @@ count = cart_now["item_count"] if cart_now else 0
 total = cart_now["total"] if cart_now else 0
 st.markdown(
     '<div class="mn-header">'
-    '<div class="mn-brand"><div class="mn-logo">M</div>'
-    '<div><div class="mn-name">MercaNova</div>'
-    '<div class="mn-tag">Tecnología con asistente inteligente</div></div></div>'
+    f'<div class="mn-brand">{LOGO}'
+    '<div><div class="mn-name">Merca<span>Nova</span></div>'
+    '<div class="mn-tag">Tecnología · Asistente de compras con IA</div></div></div>'
     f'<div class="mn-cart-pill"><span class="mn-cart-count">{count}</span>'
     f'<span>{"producto" if count == 1 else "productos"} · <b>{money(total)}</b></span></div>'
     '</div>', unsafe_allow_html=True)

@@ -23,6 +23,8 @@ from app.services import catalog
 
 log = logging.getLogger(__name__)
 HISTORY_MESSAGES = 10
+_SPACES = str.maketrans({"\u00a0": " ", "\u202f": " ", "\u2009": " ", "\u2007": " ",
+                         "\u2011": "-", "\u2010": "-"})
 
 
 def build_tools(tk: ShoppingToolkit) -> list:
@@ -200,6 +202,8 @@ def run_agent(conn, session_id: str, cart_id: str, message: str, llm=None) -> di
                  "catálogo mientras tanto.")
 
     reply = reply or "¿En qué más te puedo ayudar?"
+    # Algunos modelos usan espacios y guiones "especiales" (no separables); se normalizan
+    reply = reply.translate(_SPACES)
     # Nunca mostrar ids internos al usuario, aunque el modelo los escriba
     reply = re.sub(r"\s*\(?\bid:?\s*[A-Z]{2,}-[A-Z]{2,}-\d+\)?", "", reply)
     save_message(conn, session_id, "user", message)

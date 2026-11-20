@@ -128,3 +128,21 @@ def test_internal_ids_are_removed_from_reply(conn):
         [AIMessage(content="Te recomiendo Nimbus Studio 14 (id MN-LAP-0018), sin stock.")]))
     assert "MN-LAP" not in out["reply"]
     assert "Nimbus Studio 14" in out["reply"]
+
+
+def test_cards_only_for_named_products_even_with_special_spaces(conn):
+    cart_id = cart_service.create_cart(conn)
+    first = None
+
+    class Capture(FakeLLM):
+        def invoke(self, messages):
+            nonlocal first
+            if len(self.calls) == 1:  # ya se ejecutó la búsqueda
+                import json
+                first = json.loads(messages[-1].content)["results"][0]["name"]
+                self.responses = [AIMessage(content=f"Te recomiendo {first.replace(' ', chr(0x202f))}.")]
+            return super().invoke(messages)
+
+    out = agent.run_agent(conn, "s1", cart_id, "mouse", llm=Capture([
+        call("search_products", {"query": "mouse", "category": "Mice", "limit": 5})]))
+    assert [p["name"] for p in out["products"]] == [first]
