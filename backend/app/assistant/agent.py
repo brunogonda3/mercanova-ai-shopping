@@ -1,0 +1,171 @@
+"""Bucle del agente: el modelo decide qué tools usar y el backend las ejecuta.
+
+Flujo de un mensaje:
+1. Se arma la conversación: prompt de sistema + historial reciente + mensaje nuevo.
+2. Se llama al modelo con las tools disponibles.
+3. Si el modelo pide tools, el backend las ejecuta (con validación de los
+   servicios) y le devuelve los resultados. Se repite hasta AGENT_MAX_STEPS.
+4. Cuando el modelo responde sin pedir tools, esa es la respuesta final.
+"""
+import json
+import logging
+from datetime import datetime, timezone
+
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.tools import tool
+
+from app.assistant.llm import LLMNotConfigured, build_llm
+from app.assistant.prompt import SYSTEM_PROMPT
+from app.assistant.toolkit import ShoppingToolkit
+from app.config import settings
+from app.services import catalog
+
+log = logging.getLogger(__name__)
+HISTORY_MESSAGES = 10
+
+
+def build_tools(tk: ShoppingToolkit) -> list:
+    @tool
+    def search_products(query: str = "", category: str | None = None,
+                        brand: str | None = None, min_price: float | None = None,
+                        max_price: float | None = None, in_stock_only: bool = True,
+                        limit: int = 5) -> dict:
+        """Busca productos del catálogo. query: descripción en inglés de lo que se busca.
+        category: categoría exacta en inglés (opcional). Precios en USD."""
+        return tk.search_products(query, category, brand, min_price, max_price,
+                                  in_stock_only, limit)
+
+    @tool
+    def get_product_details(product_id: str) -> dict:
+        """Detalle de un producto: descripción, especificaciones, garantía, usos
+        recomendados, precio, stock y productos relacionados (alternativas y accesorios)."""
+        return tk.get_product_details(product_id)
+
+    @tool
+    def get_price_and_stock(product_id: str) -> dict:
+        """Precio actual y unidades disponibles de un producto."""
+        return tk.get_price_and_stock(product_id)
+
+    @tool
+    def compare_products(product_ids: list[str]) -> dict:
+        """Compara de 2 a 4 productos lado a lado (precio, stock, especificaciones)."""
+        return tk.compare_products(product_ids)
+
+    @tool
+    def view_cart() -> dict:
+        """Muestra el carrito actual del usuario con precios actualizados y total."""
+        return tk.view_cart()
+
+    @tool
+    def add_to_cart(product_id: str, quantity: int = 1) -> dict:
+        """Agrega un producto al carrito. Valida stock y que el producto esté activo."""
+        return tk.add_to_cart(product_id, quantity)
+
+    @tool
+    def update_cart_quantity(product_id: str, quantity: int) -> dict:
+        """Cambia la cantidad de un producto del carrito (0 lo quita)."""
+        return tk.update_cart_quantity(product_id, quantity)
+
+    @tool
+    def remove_from_cart(product_id: str) -> dict:
+        """Quita un producto del carrito."""
+        return tk.remove_from_cart(product_id)
+
+    @tool
+    def prepare_checkout(name: str, email: str, delivery_method: str,
+                         address: str | None = None) -> dict:
+        """Prepara la compra del carrito y muestra el resumen al usuario. NO la confirma:
+        el usuario debe tocar 'Confirmar compra'. delivery_method: 'pickup' o 'shipping'
+        (shipping requiere address)."""
+        return tk.prepare_checkout(name, email, delivery_method, address)
+
+    @tool
+    def get_order_history(email: str) -> dict:
+        """Lista las compras anteriores asociadas a un email."""
+        return tk.get_order_history(email)
+
+    return [search_products, get_product_details, get_price_and_stock, compare_products,
+            view_cart, add_to_cart, update_cart_quantity, remove_from_cart,
+            prepare_checkout, get_order_history]
+
+
+# --- Historial de la conversación ------------------------------------------------
+
+def load_history(conn, session_id: str, limit: int = HISTORY_MESSAGES) -> list[dict]:
+    rows = conn.execute(
+        "SELECT role, content, created_at FROM chat_messages WHERE session_id = ? "
+        "ORDER BY id DESC LIMIT ?", (session_id, limit)).fetchall()
+    return [dict(r) for r in reversed(rows)]
+
+
+def save_message(conn, session_id: str, role: str, content: str) -> None:
+    conn.execute("INSERT INTO chat_messages (session_id, role, content, created_at) "
+                 "VALUES (?, ?, ?, ?)",
+                 (session_id, role, content, datetime.now(timezone.utc).isoformat()))
+
+
+def clear_history(conn, session_id: str) -> None:
+    conn.execute("DELETE FROM chat_messages WHERE session_id = ?", (session_id,))
+
+
+# --- Agente --------------------------------------------------------------------
+
+def _text(content) -> str:
+    if isinstance(content, str):
+        return content
+    return "".join(c.get("text", "") if isinstance(c, dict) else str(c) for c in content)
+
+
+def run_agent(conn, session_id: str, cart_id: str, message: str, llm=None) -> dict:
+    tk = ShoppingToolkit(conn, cart_id)
+    tools = build_tools(tk)
+    by_name = {t.name: t for t in tools}
+
+    system = SYSTEM_PROMPT.format(categories=", ".join(catalog.list_categories(conn)))
+    messages = [SystemMessage(system)]
+    for m in load_history(conn, session_id):
+        messages.append(HumanMessage(m["content"]) if m["role"] == "user"
+                        else AIMessage(m["content"]))
+    messages.append(HumanMessage(message))
+
+    reply, tools_used = None, []
+    try:
+        model = (llm or build_llm()).bind_tools(tools)
+        for _ in range(settings.agent_max_steps):
+            ai = model.invoke(messages)
+            messages.append(ai)
+            if not ai.tool_calls:
+                reply = _text(ai.content).strip()
+                break
+            for call in ai.tool_calls:
+                tools_used.append(call["name"])
+                fn = by_name.get(call["name"])
+                try:
+                    result = fn.invoke(call["args"]) if fn else {
+                        "error": f"La tool {call['name']} no existe."}
+                except Exception as e:  # argumentos inválidos, etc.
+                    result = {"error": f"No se pudo ejecutar {call['name']}: {e}"}
+                messages.append(ToolMessage(
+                    json.dumps(result, ensure_ascii=False, default=str),
+                    tool_call_id=call["id"]))
+        if reply is None:
+            reply = ("No pude resolver tu pedido en este intento. "
+                     "¿Me lo podés decir de otra forma?")
+    except LLMNotConfigured as e:
+        reply = f"El asistente no está configurado: {e}"
+    except Exception:
+        log.exception("Error del modelo")
+        reply = ("El asistente no está disponible en este momento (puede ser un límite "
+                 "del servicio del modelo). Probá de nuevo en unos segundos o usá el "
+                 "catálogo mientras tanto.")
+
+    reply = reply or "¿En qué más te puedo ayudar?"
+    save_message(conn, session_id, "user", message)
+    save_message(conn, session_id, "assistant", reply)
+
+    checkout = None
+    if tk.checkout:
+        checkout = tk.checkout
+    return {"reply": reply, "products": tk.shown_products[:8],
+            "cart_changed": tk.cart_changed, "checkout": checkout,
+            "tools_used": tools_used}

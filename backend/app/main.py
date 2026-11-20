@@ -4,6 +4,7 @@ Expone el catálogo, el carrito, el checkout, las órdenes, el asistente y la
 transcripción de voz. Al arrancar crea la base y, si está vacía, importa el
 dataset de la cátedra.
 """
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -51,11 +52,14 @@ app.include_router(cart.router)
 app.include_router(checkout.router)
 
 # El asistente y la voz se registran solo si sus dependencias están instaladas,
-# así el resto de la app funciona aunque falte el modelo.
+# así el resto de la tienda funciona aunque falte alguna librería de IA.
 try:
-    from app.routers import chat, voice  # noqa: E402
+    from app.routers import chat  # noqa: E402
 
     app.include_router(chat.router)
-    app.include_router(voice.router)
 except ImportError:  # pragma: no cover
-    pass
+    logging.getLogger(__name__).warning("Asistente deshabilitado: falta langchain")
+
+from app.routers import voice  # noqa: E402  (faster-whisper se importa al usarlo)
+
+app.include_router(voice.router)

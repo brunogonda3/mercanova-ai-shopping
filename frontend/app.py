@@ -184,25 +184,35 @@ def page_checkout() -> None:
                     st.rerun()
         return
 
+    render_confirmation("co")
+
+
+def render_confirmation(key: str) -> None:
+    """Resumen de la compra preparada y botón de confirmación explícita (RF-12).
+    Se usa desde Checkout y desde el Asistente: confirmar siempre lo hace el usuario."""
     prep = st.session_state.prepared
-    st.subheader("Confirmá tu compra")
-    st.table([{"Producto": i["name"], "Cantidad": i["quantity"],
-               "Subtotal": money(i["line_total"])} for i in prep["cart"]["items"]])
-    st.markdown(f"**Total: {money(prep['cart']['total'])}** · {prep['delivery_label']} · "
-                f"{prep['customer']['name']} ({prep['customer']['email']})")
-    c1, c2 = st.columns(2)
-    if c1.button("✅ Confirmar compra", type="primary"):
-        order, e = api("POST", "/checkout/confirm", json={
-            "confirmation_token": prep["confirmation_token"], "confirmed": True})
-        del st.session_state.prepared
-        if e:
-            st.error(e)
-        else:
-            st.session_state.last_order = order
+    with st.container(border=True):
+        st.subheader("Confirmá tu compra")
+        st.table([{"Producto": i["name"], "Cantidad": i["quantity"],
+                   "Subtotal": money(i["line_total"])} for i in prep["cart"]["items"]])
+        st.markdown(f"**Total: {money(prep['cart']['total'])}** · {prep['delivery_label']} · "
+                    f"{prep['customer']['name']} ({prep['customer']['email']})")
+        c1, c2 = st.columns(2)
+        if c1.button("✅ Confirmar compra", type="primary", key=f"confirm-{key}"):
+            order, e = api("POST", "/checkout/confirm", json={
+                "confirmation_token": prep["confirmation_token"], "confirmed": True})
+            del st.session_state.prepared
+            if e:
+                st.error(e)
+            else:
+                st.session_state.last_order = order
+                st.session_state.chat.append({"role": "assistant", "content": (
+                    f"¡Listo! Tu compra quedó confirmada. Número de orden: "
+                    f"**{order['order_id']}** por {money(order['total'])}.")})
+                st.rerun()
+        if c2.button("Cancelar", key=f"cancel-{key}"):
+            del st.session_state.prepared
             st.rerun()
-    if c2.button("Cancelar"):
-        del st.session_state.prepared
-        st.rerun()
 
 
 def page_orders() -> None:
@@ -224,11 +234,78 @@ def page_orders() -> None:
                        "Subtotal": money(i["line_total"])} for i in o["items"]])
 
 
+def send_to_assistant(text: str) -> None:
+    st.session_state.chat.append({"role": "user", "content": text})
+    with st.spinner("Pensando..."):
+        data, err = api("POST", "/chat", json={
+            "session_id": st.session_state.cart_id, "cart_id": ensure_cart(),
+            "message": text})
+    if err:
+        st.session_state.chat.append({"role": "assistant", "content": f"⚠️ {err}"})
+        return
+    st.session_state.chat.append({"role": "assistant", "content": data["reply"],
+                                  "products": data.get("products", [])})
+    if data.get("checkout"):
+        st.session_state.prepared = data["checkout"]
+
+
+def mini_card(p: dict, key: str) -> None:
+    with st.container(border=True):
+        st.markdown(f"**{p['name']}**  \n{p['brand']} · ⭐ {p['rating']}")
+        st.markdown(f"{money(p['price_usd'])} · {p['stock_status']} ({p['available_qty']})")
+        if st.button("Agregar", key=key, disabled=p["available_qty"] <= 0):
+            add_to_cart(p["product_id"])
+
+
 def page_assistant() -> None:
-    st.info("El asistente se agrega en el próximo paso.")
+    ensure_cart()
+    if "chat" not in st.session_state:
+        st.session_state.chat = []
+    top1, top2 = st.columns([4, 1])
+    top1.caption("Contame qué buscás: para qué lo vas a usar, presupuesto, preferencias. "
+                 "Puedo recomendar, comparar, armar tu carrito y preparar la compra.")
+    if top2.button("Nueva conversación"):
+        api("DELETE", f"/chat/{st.session_state.cart_id}")
+        st.session_state.chat = []
+        st.rerun()
+
+    for n, m in enumerate(st.session_state.chat):
+        with st.chat_message(m["role"]):
+            st.markdown(m["content"])
+            products = m.get("products") or []
+            if products:
+                cols = st.columns(min(len(products), 4))
+                for i, p in enumerate(products[:8]):
+                    with cols[i % len(cols)]:
+                        mini_card(p, f"chat-{n}-{p['product_id']}")
+
+    if "prepared" in st.session_state:
+        render_confirmation("chat")
+
+    audio = st.audio_input("🎤 Hablale al asistente")
+    if audio is not None:
+        audio_id = hash(audio.getvalue())
+        if st.session_state.get("last_audio") != audio_id:
+            st.session_state.last_audio = audio_id
+            with st.spinner("Transcribiendo..."):
+                data, err = api("POST", "/voice/transcribe",
+                                files={"audio": ("audio.wav", audio.getvalue(), "audio/wav")})
+            if err:
+                st.error(err)
+            else:
+                send_to_assistant(data["text"])
+                st.rerun()
+
+    text = st.chat_input("Escribí tu consulta...")
+    if text:
+        send_to_assistant(text)
+        st.rerun()
 
 
 # --- Layout -----------------------------------------------------------------------
+
+if "chat" not in st.session_state:
+    st.session_state.chat = []
 
 st.title("🛒 MercaNova")
 cart_now, _ = api("GET", f"/carts/{ensure_cart()}")
