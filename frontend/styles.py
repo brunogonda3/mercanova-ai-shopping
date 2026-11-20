@@ -69,7 +69,8 @@ CSS = """
 html, body, [class*="css"], .stApp, button, input, textarea, select {
   font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif !important;
 }
-.stApp { background: var(--mn-bg); color: var(--mn-text); }
+.stApp { background: var(--mn-bg); color: var(--mn-text); overflow-x: hidden; }
+[data-testid="stColumn"], [data-testid="column"] { min-width: 0; }
 header[data-testid="stHeader"], #MainMenu, footer,
 [data-testid="stToolbar"], [data-testid="stDecoration"], [data-testid="stStatusWidget"] {
   display: none !important;
@@ -104,25 +105,29 @@ header[data-testid="stHeader"], #MainMenu, footer,
 }
 
 /* --- Tabs ------------------------------------------------------------------- */
-.stTabs [role="tablist"], [data-baseweb="tab-list"] {
+/* Selectores sin prefijo: la estructura interna de las pestañas cambia entre versiones */
+[role="tablist"] {
   gap: 6px !important; background: var(--mn-card) !important;
   border: 1px solid var(--mn-border) !important; border-radius: 14px !important;
   padding: 6px !important; width: fit-content !important; max-width: 100%;
   margin: 8px auto 22px !important; box-shadow: var(--mn-shadow);
 }
-.stTabs button[role="tab"], .stTabs [data-baseweb="tab"] {
+[role="tablist"] [role="tab"] {
   height: 42px !important; padding: 0 22px !important; margin: 0 !important;
   border-radius: 10px !important; background: transparent !important;
-  color: var(--mn-muted) !important; border: none !important;
+  color: var(--mn-muted) !important; border: none !important; box-shadow: none !important;
 }
-.stTabs button[role="tab"] p { font-size: 15px !important; font-weight: 600 !important; }
-.stTabs button[role="tab"]:hover { background: #F1F5F9 !important; color: var(--mn-text) !important; }
-.stTabs button[role="tab"][aria-selected="true"] {
+[role="tablist"] [role="tab"] p { font-size: 15px !important; font-weight: 600 !important;
+                                  color: inherit !important; }
+[role="tablist"] [role="tab"]:hover { background: #F1F5F9 !important; color: var(--mn-text) !important; }
+[role="tablist"] [role="tab"][aria-selected="true"] {
   background: var(--mn-primary) !important; color: #fff !important;
-  box-shadow: 0 4px 12px rgba(79,70,229,.3);
+  box-shadow: 0 4px 12px rgba(79,70,229,.3) !important;
 }
-.stTabs button[role="tab"][aria-selected="true"] p { color: #fff !important; }
-.stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"] { display: none !important; }
+[role="tablist"] [role="tab"][aria-selected="true"] p { color: #fff !important; }
+/* La línea que subraya la pestaña activa */
+[data-baseweb="tab-highlight"], [data-baseweb="tab-border"],
+[role="tablist"] > :not([role="tab"]) { display: none !important; }
 
 /* Sin íconos de enlace al lado de los títulos */
 [data-testid="stHeaderActionElements"], .mn-hero a, .mn-section a, h1 a, h2 a, h3 a { display: none !important; }
@@ -150,7 +155,9 @@ header[data-testid="stHeader"], #MainMenu, footer,
 [class*="st-key-mini-"] { padding: 14px; }
 .st-key-filters { padding: 14px 18px 4px; margin-bottom: 8px; }
 [class*="st-key-confirm-box-"] { border: 2px solid var(--mn-primary); margin: 10px 0 18px; }
-[class*="st-key-order-"] { padding: 16px 20px 8px; margin-bottom: 4px; }
+[class*="st-key-order-"] { padding: 16px 20px 8px; margin-bottom: 4px; overflow: hidden;
+                           width: 100% !important; box-sizing: border-box; }
+.mn-header, [class*="st-key-"] { box-sizing: border-box; max-width: 100%; }
 
 .mn-media .mn-art { height: 150px; border-radius: 12px; display: grid; place-items: center; margin-bottom: 12px; }
 .mn-media .mn-art svg { width: 64px; height: 64px; }
