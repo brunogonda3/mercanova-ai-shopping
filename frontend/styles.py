@@ -104,20 +104,28 @@ header[data-testid="stHeader"], #MainMenu, footer,
 }
 
 /* --- Tabs ------------------------------------------------------------------- */
-.stTabs [data-baseweb="tab-list"] {
-  gap: 6px; background: var(--mn-card); border: 1px solid var(--mn-border);
-  border-radius: 14px; padding: 6px; width: fit-content; margin: 6px auto 18px;
-  box-shadow: var(--mn-shadow);
+.stTabs [role="tablist"], [data-baseweb="tab-list"] {
+  gap: 6px !important; background: var(--mn-card) !important;
+  border: 1px solid var(--mn-border) !important; border-radius: 14px !important;
+  padding: 6px !important; width: fit-content !important; max-width: 100%;
+  margin: 8px auto 22px !important; box-shadow: var(--mn-shadow);
 }
-.stTabs [data-baseweb="tab"] {
-  height: 40px; padding: 0 20px; border-radius: 10px; background: transparent;
-  color: var(--mn-muted); font-weight: 600;
+.stTabs button[role="tab"], .stTabs [data-baseweb="tab"] {
+  height: 42px !important; padding: 0 22px !important; margin: 0 !important;
+  border-radius: 10px !important; background: transparent !important;
+  color: var(--mn-muted) !important; border: none !important;
 }
-.stTabs [data-baseweb="tab"] p { font-size: 15px; font-weight: 600; }
-.stTabs [data-baseweb="tab"]:hover { color: var(--mn-text); background: #F1F5F9; }
-.stTabs [aria-selected="true"] { background: var(--mn-primary) !important; color: #fff !important; }
-.stTabs [aria-selected="true"] p { color: #fff !important; }
-.stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"] { display: none; }
+.stTabs button[role="tab"] p { font-size: 15px !important; font-weight: 600 !important; }
+.stTabs button[role="tab"]:hover { background: #F1F5F9 !important; color: var(--mn-text) !important; }
+.stTabs button[role="tab"][aria-selected="true"] {
+  background: var(--mn-primary) !important; color: #fff !important;
+  box-shadow: 0 4px 12px rgba(79,70,229,.3);
+}
+.stTabs button[role="tab"][aria-selected="true"] p { color: #fff !important; }
+.stTabs [data-baseweb="tab-highlight"], .stTabs [data-baseweb="tab-border"] { display: none !important; }
+
+/* Sin íconos de enlace al lado de los títulos */
+[data-testid="stHeaderActionElements"], .mn-hero a, .mn-section a, h1 a, h2 a, h3 a { display: none !important; }
 
 /* --- Tipografía y secciones -------------------------------------------------- */
 .mn-section { margin: 4px 0 16px; }
@@ -222,8 +230,13 @@ header[data-testid="stHeader"], #MainMenu, footer,
                  font-weight: 700; font-size: 13px; border-radius: 999px; padding: 6px 14px; }
 .mn-hero h1 { font-size: 40px; font-weight: 800; letter-spacing: -.03em; margin: 14px 0 8px; padding: 0; }
 .mn-hero p { color: var(--mn-muted); font-size: 17px; line-height: 1.6; margin: 0; }
+[class*="st-key-sug-"] button p {
+  white-space: normal !important; overflow: visible !important; text-overflow: clip !important;
+  line-height: 1.4; text-align: left;
+}
 [class*="st-key-sug-"] button {
-  min-height: 74px; white-space: normal; text-align: left; background: var(--mn-card);
+  min-height: 74px; height: 100%; white-space: normal; text-align: left; background: var(--mn-card);
+  padding: 12px 16px !important; justify-content: flex-start;
   border: 1px solid var(--mn-border); border-radius: 14px; box-shadow: var(--mn-shadow);
 }
 [class*="st-key-sug-"] button:hover { border-color: var(--mn-primary); color: var(--mn-primary); }
