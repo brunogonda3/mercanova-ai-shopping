@@ -10,11 +10,11 @@ class Settings:
 
     # LLM: "ollama" (local, igual que en clase) o "groq" (nube, plan gratuito)
     llm_provider: str = os.getenv("LLM_PROVIDER", "groq")
-    llm_model: str = os.getenv("LLM_MODEL", "llama-3.3-70b-versatile")
+    llm_model: str = os.getenv("LLM_MODEL", "openai/gpt-oss-20b")
     ollama_base_url: str = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
     groq_api_key: str = os.getenv("GROQ_API_KEY", "")
     llm_temperature: float = float(os.getenv("LLM_TEMPERATURE", "0"))
-    agent_max_steps: int = int(os.getenv("AGENT_MAX_STEPS", "6"))
+    agent_max_steps: int = int(os.getenv("AGENT_MAX_STEPS", "8"))
 
     # Búsqueda semántica (mismo modelo de embeddings que el ejemplo de clase)
     embedding_model: str = os.getenv(

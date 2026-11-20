@@ -91,10 +91,16 @@ def build_tools(tk: ShoppingToolkit) -> list:
 
 # --- Historial de la conversación ------------------------------------------------
 
-def load_history(conn, session_id: str, limit: int = HISTORY_MESSAGES) -> list[dict]:
+def load_history(conn, session_id: str, limit: int = HISTORY_MESSAGES,
+                 include_context: bool = False) -> list[dict]:
+    """Últimos mensajes de la sesión. Los de rol "context" guardan qué productos se
+    mostraron (con sus ids) para que el modelo entienda referencias como "el segundo";
+    no se muestran al usuario."""
+    roles = ("user", "assistant", "context") if include_context else ("user", "assistant")
     rows = conn.execute(
-        "SELECT role, content, created_at FROM chat_messages WHERE session_id = ? "
-        "ORDER BY id DESC LIMIT ?", (session_id, limit)).fetchall()
+        f"SELECT role, content, created_at FROM chat_messages WHERE session_id = ? "
+        f"AND role IN ({','.join('?' * len(roles))}) ORDER BY id DESC LIMIT ?",
+        (session_id, *roles, limit)).fetchall()
     return [dict(r) for r in reversed(rows)]
 
 
@@ -123,14 +129,19 @@ def run_agent(conn, session_id: str, cart_id: str, message: str, llm=None) -> di
 
     system = SYSTEM_PROMPT.format(categories=", ".join(catalog.list_categories(conn)))
     messages = [SystemMessage(system)]
-    for m in load_history(conn, session_id):
-        messages.append(HumanMessage(m["content"]) if m["role"] == "user"
-                        else AIMessage(m["content"]))
+    for m in load_history(conn, session_id, limit=HISTORY_MESSAGES + 5, include_context=True):
+        if m["role"] == "user":
+            messages.append(HumanMessage(m["content"]))
+        elif m["role"] == "assistant":
+            messages.append(AIMessage(m["content"]))
+        else:
+            messages.append(SystemMessage(m["content"]))
     messages.append(HumanMessage(message))
 
     reply, tools_used = None, []
     try:
-        model = (llm or build_llm()).bind_tools(tools)
+        base = llm or build_llm()
+        model = base.bind_tools(tools)
         for _ in range(settings.agent_max_steps):
             ai = model.invoke(messages)
             messages.append(ai)
@@ -149,6 +160,16 @@ def run_agent(conn, session_id: str, cart_id: str, message: str, llm=None) -> di
                     json.dumps(result, ensure_ascii=False, default=str),
                     tool_call_id=call["id"]))
         if reply is None:
+            # Se llegó al límite de pasos: pedir una respuesta final sin más tools
+            messages.append(HumanMessage(
+                "(Mensaje del sistema) Ya no podés usar más tools. Respondé al usuario "
+                "con la información que obtuviste hasta ahora."))
+            try:
+                final = base.bind_tools(tools, tool_choice="none").invoke(messages)
+                reply = _text(final.content).strip() or None
+            except Exception:
+                log.exception("No se pudo obtener la respuesta final")
+        if reply is None:
             reply = ("No pude resolver tu pedido en este intento. "
                      "¿Me lo podés decir de otra forma?")
     except LLMNotConfigured as e:
@@ -161,6 +182,11 @@ def run_agent(conn, session_id: str, cart_id: str, message: str, llm=None) -> di
 
     reply = reply or "¿En qué más te puedo ayudar?"
     save_message(conn, session_id, "user", message)
+    if tk.shown_products:
+        listing = "; ".join(f"{i}. {p['name']} (id {p['product_id']}, USD {p['price_usd']})"
+                            for i, p in enumerate(tk.shown_products[:8], 1))
+        save_message(conn, session_id, "context",
+                     f"Productos mostrados al usuario en este turno, en este orden: {listing}")
     save_message(conn, session_id, "assistant", reply)
 
     checkout = None

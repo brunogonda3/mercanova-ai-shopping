@@ -16,7 +16,7 @@ class FakeLLM:
         self.responses = list(responses)
         self.calls = []
 
-    def bind_tools(self, tools):
+    def bind_tools(self, tools, **kwargs):
         self.tool_names = [t.name for t in tools]
         return self
 
@@ -62,7 +62,7 @@ def test_unknown_tool_is_reported_to_model(conn):
 
 
 def test_max_steps_gives_friendly_reply(conn):
-    llm = FakeLLM([call("view_cart", {}, str(i)) for i in range(20)])
+    llm = FakeLLM([call("view_cart", {}, str(i)) for i in range(20)])  # nunca responde
     out = agent.run_agent(conn, "s1", cart_service.create_cart(conn), "?", llm=llm)
     assert "otra forma" in out["reply"]
 
@@ -84,6 +84,19 @@ def test_history_is_saved_and_reused(conn):
     contents = [m.content for m in llm.calls[0]]
     assert "Busco auriculares" in contents and "¿Para qué los vas a usar?" in contents
     assert len(agent.load_history(conn, "s9")) == 4
+
+
+def test_shown_products_are_remembered_for_next_turn(conn):
+    cart_id = cart_service.create_cart(conn)
+    agent.run_agent(conn, "s7", cart_id, "mouse", llm=FakeLLM([
+        call("search_products", {"query": "mouse", "category": "Mice"}),
+        AIMessage(content="Estos son algunos.")]))
+    llm = FakeLLM([AIMessage(content="Ok.")])
+    agent.run_agent(conn, "s7", cart_id, "compará los dos primeros", llm=llm)
+    context = " ".join(m.content for m in llm.calls[0])
+    assert "Productos mostrados" in context and "id " in context
+    # el contexto interno no se devuelve en el historial visible
+    assert all(m["role"] != "context" for m in agent.load_history(conn, "s7"))
 
 
 def test_add_to_cart_via_agent_marks_cart_changed(conn):
