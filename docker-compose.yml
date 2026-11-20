@@ -5,6 +5,7 @@ services:
       - ollama_models:/root/.ollama
     ports:
       - "11434:11434"
+    profiles: ["ollama"]
 
   # Descarga el modelo una sola vez (queda guardado en el volumen)
   ollama-pull:
@@ -30,8 +31,6 @@ services:
       - hf_cache:/root/.cache
     ports:
       - "8000:8000"
-    depends_on:
-      - ollama
 
   frontend:
     build: ./frontend

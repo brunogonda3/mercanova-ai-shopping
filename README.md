@@ -4,17 +4,23 @@ Prototipo de e-commerce con asistente de IA para MercaNova (obligatorio de Siste
 
 ## Cómo levantarlo
 
-Requisitos: **Docker Desktop** (con al menos 8 GB de memoria asignados si se usa Ollama).
+Requisitos: **Docker Desktop**. Por defecto el asistente usa **Groq** (plan gratuito): crear una clave en https://console.groq.com/keys y ponerla en `GROQ_API_KEY` del `.env`.
 
 ```bash
 git clone https://github.com/brunogonda3/mercanova-ai-shopping
 cd mercanova-ai-shopping
 cp .env.example .env          # en Windows: copy .env.example .env
 
-# Solo la primera vez, si se usa Ollama: descarga el modelo (~4,7 GB)
-docker compose --profile ollama run --rm ollama-pull
-
 docker compose up --build
+```
+
+### Alternativa local con Ollama (requiere ~8 GB de RAM libres)
+
+En `.env` poner `LLM_PROVIDER=ollama` y `LLM_MODEL=qwen2.5:7b`, y luego:
+
+```bash
+docker compose --profile ollama run --rm ollama-pull   # solo la primera vez (~4,7 GB)
+docker compose --profile ollama up --build
 ```
 
 - Aplicación: http://localhost:8501
