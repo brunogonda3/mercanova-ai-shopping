@@ -122,6 +122,22 @@ def _text(content) -> str:
     return "".join(c.get("text", "") if isinstance(c, dict) else str(c) for c in content)
 
 
+def _invoke(model, messages, retries: int = 2):
+    """Llama al modelo. Si arma mal una llamada a tool (JSON inválido, error
+    'tool_use_failed' del proveedor), le avisa y reintenta."""
+    for attempt in range(retries + 1):
+        try:
+            if attempt == 0:
+                return model.invoke(messages)
+            return model.invoke(messages + [HumanMessage(
+                "(Mensaje del sistema) Tu llamada anterior a una tool tenía un formato "
+                "inválido. Volvé a intentarlo con argumentos JSON válidos.")])
+        except Exception as e:
+            if "tool_use_failed" not in str(e) or attempt == retries:
+                raise
+            log.warning("Llamada a tool mal formada, reintentando (%s)", attempt + 1)
+
+
 def run_agent(conn, session_id: str, cart_id: str, message: str, llm=None) -> dict:
     tk = ShoppingToolkit(conn, cart_id)
     tools = build_tools(tk)
@@ -143,7 +159,7 @@ def run_agent(conn, session_id: str, cart_id: str, message: str, llm=None) -> di
         base = llm or build_llm()
         model = base.bind_tools(tools)
         for _ in range(settings.agent_max_steps):
-            ai = model.invoke(messages)
+            ai = _invoke(model, messages)
             messages.append(ai)
             if not ai.tool_calls:
                 reply = _text(ai.content).strip()

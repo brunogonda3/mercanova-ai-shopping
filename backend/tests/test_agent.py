@@ -109,3 +109,15 @@ def test_add_to_cart_via_agent_marks_cart_changed(conn):
     out = agent.run_agent(conn, "s1", cart_id, "agregalo", llm=llm)
     assert out["cart_changed"] is True
     assert cart_service.get_cart(conn, cart_id)["items"][0]["quantity"] == 2
+
+
+def test_malformed_tool_call_is_retried(conn):
+    class Flaky(FakeLLM):
+        def invoke(self, messages):
+            if not getattr(self, "failed", False):
+                self.failed = True
+                raise RuntimeError("Error code: 400 - tool_use_failed")
+            return super().invoke(messages)
+    out = agent.run_agent(conn, "s1", cart_service.create_cart(conn), "hola",
+                          llm=Flaky([AIMessage(content="¡Hola!")]))
+    assert out["reply"] == "¡Hola!"
