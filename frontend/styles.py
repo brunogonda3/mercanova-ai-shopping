@@ -127,7 +127,8 @@ header[data-testid="stHeader"], #MainMenu, footer,
 [role="tablist"] [role="tab"][aria-selected="true"] p { color: #fff !important; }
 /* La línea que subraya la pestaña activa */
 [data-baseweb="tab-highlight"], [data-baseweb="tab-border"],
-[role="tablist"] > :not([role="tab"]) { display: none !important; }
+[data-testid="stTabsHighlight"] { display: none !important; }
+[role="tablist"] [role="tab"]::after, [role="tablist"] [role="tab"]::before { display: none !important; }
 
 /* Sin íconos de enlace al lado de los títulos */
 [data-testid="stHeaderActionElements"], .mn-hero a, .mn-section a, h1 a, h2 a, h3 a { display: none !important; }
