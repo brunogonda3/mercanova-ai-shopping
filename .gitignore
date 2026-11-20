@@ -1,0 +1,14 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Datos generados (la base se crea al levantar la app)
+data/*.db
+data/*.db-journal
+data/faiss_index/
+
+# Secretos
+.env
