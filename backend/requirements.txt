@@ -1,0 +1,22 @@
+# API y datos
+fastapi>=0.115
+uvicorn[standard]>=0.30
+python-multipart>=0.0.9
+pandas>=2.2
+openpyxl>=3.1
+
+# IA: mismo stack que el ejemplo de RAG de clase (LangChain + Ollama + HF + FAISS)
+langchain-core>=0.3
+langchain-ollama>=0.2
+langchain-groq>=0.2
+langchain-community>=0.3
+langchain-huggingface>=0.1
+sentence-transformers>=3.0
+faiss-cpu>=1.8
+
+# Voz a texto (Whisper local)
+faster-whisper>=1.0
+
+# Tests
+pytest>=8.0
+httpx>=0.27
