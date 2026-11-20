@@ -30,6 +30,14 @@ La base de datos se crea sola al iniciar el backend, importando `data/MercaNova_
 
 Para empezar de cero (borra órdenes y restablece el stock): `docker compose down -v`.
 
+## Qué incluye
+
+- **Tienda:** catálogo con filtros, detalle de producto, carrito, checkout en dos pasos y historial de órdenes.
+- **Asistente (pestaña Asistente):** busca productos en lenguaje natural (embeddings + FAISS), recomienda y explica, compara, consulta precio y stock reales, maneja el carrito y prepara la compra. Acepta texto o voz (faster-whisper).
+- **Seguridad del checkout:** el asistente puede preparar la compra pero nunca confirmarla; la confirmación es siempre un clic del usuario.
+
+Si el asistente responde que no está disponible, revisar `GROQ_API_KEY` en `.env` y ver el error con `docker compose logs backend --tail 40`.
+
 ## Tests
 
 ```bash
