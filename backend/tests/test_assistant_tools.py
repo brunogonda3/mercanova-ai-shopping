@@ -73,3 +73,9 @@ def test_prepare_checkout_invalid_email(tk):
     pid = tk.search_products("")["results"][0]["product_id"]
     tk.add_to_cart(pid, 1)
     assert "error" in tk.prepare_checkout("Ana", "no-es-email", "pickup")
+
+
+def test_search_out_of_stock_only(tk):
+    out = tk.search_products("", category="Laptops", out_of_stock_only=True)
+    assert out["results"] and all(p["available_qty"] == 0 for p in out["results"])
+    assert out["total_matches"] == len(out["results"])

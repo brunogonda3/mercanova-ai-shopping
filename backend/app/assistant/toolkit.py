@@ -50,11 +50,14 @@ class ShoppingToolkit:
     def search_products(self, query: str = "", category: str | None = None,
                         brand: str | None = None, min_price: float | None = None,
                         max_price: float | None = None, in_stock_only: bool = True,
-                        limit: int = 5) -> dict:
+                        limit: int = 5, out_of_stock_only: bool = False) -> dict:
         limit = max(1, min(int(limit or 5), MAX_RESULTS))
         candidates = catalog.list_products(
             self.conn, category=category, brand=brand, min_price=min_price,
-            max_price=max_price, in_stock_only=in_stock_only, limit=400)
+            max_price=max_price, in_stock_only=in_stock_only and not out_of_stock_only,
+            limit=400)
+        if out_of_stock_only:
+            candidates = [p for p in candidates if p["available_qty"] <= 0]
         if query.strip():
             ranks = search.semantic_rank(self.conn, query)
             if ranks is not None:

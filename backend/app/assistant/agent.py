@@ -9,6 +9,7 @@ Flujo de un mensaje:
 """
 import json
 import logging
+import re
 from datetime import datetime, timezone
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
@@ -29,11 +30,13 @@ def build_tools(tk: ShoppingToolkit) -> list:
     def search_products(query: str = "", category: str | None = None,
                         brand: str | None = None, min_price: float | None = None,
                         max_price: float | None = None, in_stock_only: bool = True,
-                        limit: int = 5) -> dict:
+                        limit: int = 5, out_of_stock_only: bool = False) -> dict:
         """Busca productos del catálogo. query: descripción en inglés de lo que se busca.
-        category: categoría exacta en inglés (opcional). Precios en USD."""
+        category: categoría exacta en inglés (opcional). Precios en USD.
+        out_of_stock_only=true devuelve solo los productos sin stock.
+        total_matches indica cuántos productos cumplen los filtros en total."""
         return tk.search_products(query, category, brand, min_price, max_price,
-                                  in_stock_only, limit)
+                                  in_stock_only, limit, out_of_stock_only)
 
     @tool
     def get_product_details(product_id: str) -> dict:
@@ -197,6 +200,8 @@ def run_agent(conn, session_id: str, cart_id: str, message: str, llm=None) -> di
                  "catálogo mientras tanto.")
 
     reply = reply or "¿En qué más te puedo ayudar?"
+    # Nunca mostrar ids internos al usuario, aunque el modelo los escriba
+    reply = re.sub(r"\s*\(?\bid:?\s*[A-Z]{2,}-[A-Z]{2,}-\d+\)?", "", reply)
     save_message(conn, session_id, "user", message)
     if tk.shown_products:
         listing = "; ".join(f"{i}. {p['name']} (id {p['product_id']}, USD {p['price_usd']})"

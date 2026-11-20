@@ -121,3 +121,10 @@ def test_malformed_tool_call_is_retried(conn):
     out = agent.run_agent(conn, "s1", cart_service.create_cart(conn), "hola",
                           llm=Flaky([AIMessage(content="¡Hola!")]))
     assert out["reply"] == "¡Hola!"
+
+
+def test_internal_ids_are_removed_from_reply(conn):
+    out = agent.run_agent(conn, "s1", cart_service.create_cart(conn), "hola", llm=FakeLLM(
+        [AIMessage(content="Te recomiendo Nimbus Studio 14 (id MN-LAP-0018), sin stock.")]))
+    assert "MN-LAP" not in out["reply"]
+    assert "Nimbus Studio 14" in out["reply"]
